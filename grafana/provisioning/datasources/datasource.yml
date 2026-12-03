@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: Nigeria Grid PostgreSQL
+    uid: nigeria-grid-postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: postgres
+    secureJsonData:
+      password: postgres
+    jsonData:
+      database: nigeria_energy_db
+      sslmode: disable
+      postgresVersion: 1500
+      timescaledb: false

@@ -1,0 +1,55 @@
+name: End-to-end smart grid validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "simulator/**"
+      - "sql/**"
+      - "grafana/**"
+      - "docker-compose.yml"
+      - "requirements.txt"
+      - ".github/workflows/end-to-end.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install simulator dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Start PostgreSQL and Grafana
+        run: docker compose up -d
+      - name: Wait for Grafana
+        run: |
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://localhost:3000/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Simulate and persist two readings per feeder
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nigeria_energy_db
+          SIMULATOR_ITERATIONS: "2"
+        run: python simulator/simulator.py
+      - name: Verify stored telemetry and provisioned dashboard
+        run: |
+          count=$(docker compose exec -T postgres psql -U postgres -d nigeria_energy_db -Atc "SELECT COUNT(*) FROM grid_readings")
+          test "$count" -eq 20
+          curl -fsS -u admin:admin http://localhost:3000/api/dashboards/uid/nigeria-smart-grid
+          echo "Stored $count readings and loaded the Grafana dashboard."
+      - name: Stop services
+        if: always()
+        run: docker compose down -v

@@ -60,38 +60,46 @@ Nigeria's distribution grid loses an estimated **₦2.1 trillion annually** to i
 
 ---
 
-## 🚀 Quick Start (Local — Docker)
+## 🚀 Quick Start (Local Demo)
 
 ### Prerequisites
 - Python 3.11+
 - Docker Desktop
 
-### Step 1 — Clone & Install
+### 1. Install the Python dependencies
 ```bash
 git clone https://github.com/Kokomma/smart-grid-monitoring
 cd smart-grid-monitoring
 pip install -r requirements.txt
 ```
 
-### Step 2 — Start PostgreSQL + Grafana
+### 2. Start PostgreSQL and Grafana
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
-### Step 3 — Create readings table
-```bash
-psql -h localhost -U postgres -d nigeria_energy_db -f sql/create_readings_table.sql
-```
+PostgreSQL creates the readings table on first startup. Grafana loads its PostgreSQL datasource and dashboard from the repository.
 
-### Step 4 — Run the simulator
-```bash
+### 3. Connect the simulator to PostgreSQL
+
+In PowerShell:
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/nigeria_energy_db"
 python simulator/simulator.py
 ```
 
-### Step 5 — Open Grafana
+On macOS or Linux:
+```bash
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nigeria_energy_db" python simulator/simulator.py
+```
 
-http://localhost:3000  (admin / admin)
-Import: dashboard/grafana_dashboard.json
+The simulator writes each feeder reading to PostgreSQL every five seconds and also saves a local JSONL copy at `simulator/readings.jsonl`.
+
+### 4. Open the dashboard
+
+Visit [http://localhost:3000](http://localhost:3000) and sign in with `admin` / `admin`. Open the **Nigerian Smart Grid Monitoring** dashboard from the Dashboards menu.
+
+The default credentials are for local demonstration only. Stop the simulator with Ctrl+C. Stop the containers with `docker compose down`.
 
 ---
 

@@ -11,10 +11,14 @@ import json
 import time
 import random
 import math
+import os
+import psycopg2
+from dotenv import load_dotenv
 from datetime import datetime, timezone, timedelta
 from dataclasses import dataclass, asdict
 from typing import Optional
 
+load_dotenv()
 random.seed()
 
 # ── Nigerian Grid Topology ──────────────────────────────────────
@@ -204,12 +208,49 @@ class GridSimulator:
 
         return None
 
+    def _persist_readings(self, connection, readings):
+        rows = [
+            (
+                r.reading_id, r.timestamp, r.feeder_id, r.disco, r.lga,
+                r.voltage_pu, r.voltage_phase_a_v, r.voltage_phase_b_v,
+                r.voltage_phase_c_v, r.current_a, r.load_kva, r.load_pct,
+                r.power_factor, r.frequency_hz, r.temperature_c,
+                r.oil_level_pct, r.status, r.alert_code, r.alert_message,
+                r.is_energised, r.sla_deadline, r.escalation_path,
+            )
+            for r in readings
+        ]
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO grid_readings (
+                    reading_id, timestamp, feeder_id, disco, lga, voltage_pu,
+                    voltage_a, voltage_b, voltage_c, current_a, load_kva,
+                    load_pct, power_factor, frequency_hz, temperature_c,
+                    oil_level_pct, status, alert_code, alert_message,
+                    is_energised, sla_deadline, escalation_path
+                ) VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                )
+                """,
+                rows,
+            )
+        connection.commit()
+
     def run(self, max_iterations=None, output_file=None):
         print(f"Smart Grid Simulator — {len(FEEDERS)} feeders | interval={self.interval}s")
         print(f"Fault probability: {self.fault_prob*100:.1f}% per feeder per interval")
         print("Press Ctrl+C to stop\n")
 
         iteration = 0
+        database_url = os.getenv("DATABASE_URL")
+        connection = psycopg2.connect(database_url) if database_url else None
+        if connection:
+            print("PostgreSQL persistence enabled")
+        else:
+            print("DATABASE_URL is not set; writing only to the JSONL output file")
+
         try:
             while max_iterations is None or iteration < max_iterations:
                 readings = []
@@ -238,8 +279,12 @@ class GridSimulator:
                     icon = "🔴" if "OUTAGE" in e else "🟢"
                     print(f"  {icon} {e}")
 
+                if connection:
+                    self._persist_readings(connection, readings)
+
                 if output_file:
-                    with open(output_file, "a") as f:
+                    os.makedirs(os.path.dirname(output_file) or ".", exist_ok=True)
+                    with open(output_file, "a", encoding="utf-8") as f:
                         for r in readings:
                             f.write(json.dumps(asdict(r)) + "\n")
 
@@ -249,6 +294,9 @@ class GridSimulator:
         except KeyboardInterrupt:
             print(f"\nStopped after {iteration} iterations | "
                   f"{self.reading_count} readings | {self.alert_count} alerts")
+        finally:
+            if connection:
+                connection.close()
 
 
 if __name__ == "__main__":

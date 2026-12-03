@@ -301,4 +301,5 @@ class GridSimulator:
 
 if __name__ == "__main__":
     sim = GridSimulator(interval_seconds=5, fault_probability=0.05)
-    sim.run(max_iterations=120, output_file="simulator/readings.jsonl")
+    iterations = int(os.getenv("SIMULATOR_ITERATIONS", "120"))
+    sim.run(max_iterations=iterations, output_file="simulator/readings.jsonl")

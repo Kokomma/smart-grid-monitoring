@@ -1,17 +1,6 @@
-# ============================================================
-# Smart Grid Monitoring — Local Dev Stack
-# Project: CLD-001 | Author: Ella
-#
-# Usage:
-#   docker-compose up -d
-#   Grafana:       http://localhost:3000  (admin / admin)
-#   PostgreSQL:    localhost:5432
-# ============================================================
-
-version: '3.8'
+version: "3.8"
 
 services:
-
   postgres:
     image: postgres:15
     container_name: nserc_grid_postgres
@@ -23,9 +12,9 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./sql/create_readings_table.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./sql/create_readings_table.sql:/docker-entrypoint-initdb.d/001-create-readings-table.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nigeria_energy_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -41,6 +30,8 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       postgres:
         condition: service_healthy
